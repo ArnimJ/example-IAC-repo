@@ -23,30 +23,13 @@ resource "aws_cloudtrail" "main" {
   is_multi_region_trail         = true
   enable_log_file_validation    = true
 
+  kms_key_id = aws_kms_key.cloudtrail.arn
+
   tags = {
     Name        = "${var.project}-${var.environment}-trail"
     Environment = var.environment
     Project     = var.project
   }
-
-  # MISSING: kms_key_id — without this, CloudTrail uses SSE-S3 (AES-256)
-  # instead of a customer-managed KMS key, failing the Vanta test.
-  # Fix: add the line below and ensure the KMS key policy allows CloudTrail:
-  #
-  # kms_key_id = aws_kms_key.cloudtrail.arn
-
-  # MISSING: event_selector block for S3 data events
-  # Adding the block below would satisfy the Vanta test:
-  #
-  # event_selector {
-  #   read_write_type           = "All"
-  #   include_management_events = true
-  #
-  #   data_resource {
-  #     type   = "AWS::S3::Object"
-  #     values = ["arn:aws:s3:::"]
-  #   }
-  # }
 }
 
 # --- Dedicated bucket for CloudTrail logs ---
@@ -120,20 +103,22 @@ resource "aws_s3_bucket_policy" "cloudtrail_logs" {
   })
 }
 
-# --- S3 server access logging: NOT configured ---
-#
-# None of the buckets below have an aws_s3_bucket_logging resource.
-# Adding one for each critical bucket pointing to a central log destination
-# would also satisfy the Vanta test. Example (commented out):
-#
-# resource "aws_s3_bucket_logging" "customer_data" {
-#   bucket        = aws_s3_bucket.customer_data.id
-#   target_bucket = aws_s3_bucket.cloudtrail_logs.id
-#   target_prefix = "s3-access-logs/customer-data/"
-# }
-#
-# resource "aws_s3_bucket_logging" "db_backups" {
-#   bucket        = aws_s3_bucket.db_backups.id
-#   target_bucket = aws_s3_bucket.cloudtrail_logs.id
-#   target_prefix = "s3-access-logs/db-backups/"
-# }
+# --- S3 server access logging ---
+
+resource "aws_s3_bucket_logging" "app_assets" {
+  bucket        = aws_s3_bucket.app_assets.id
+  target_bucket = aws_s3_bucket.cloudtrail_logs.id
+  target_prefix = "s3-access-logs/app-assets/"
+}
+
+resource "aws_s3_bucket_logging" "customer_data" {
+  bucket        = aws_s3_bucket.customer_data.id
+  target_bucket = aws_s3_bucket.cloudtrail_logs.id
+  target_prefix = "s3-access-logs/customer-data/"
+}
+
+resource "aws_s3_bucket_logging" "db_backups" {
+  bucket        = aws_s3_bucket.db_backups.id
+  target_bucket = aws_s3_bucket.cloudtrail_logs.id
+  target_prefix = "s3-access-logs/db-backups/"
+}
