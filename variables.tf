@@ -15,3 +15,9 @@ variable "project" {
   type        = string
   default     = "acme"
 }
+
+variable "replica_region" {
+  description = "AWS region for cross-region replication destination buckets"
+  type        = string
+  default     = "us-west-2"
+}
